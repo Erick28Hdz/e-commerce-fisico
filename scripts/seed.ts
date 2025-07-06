@@ -1,60 +1,64 @@
-// scripts/seed.ts
-const { PrismaClient } = require('@prisma/client')
-const { categoriasMock } = require('../data/categoriasMock')
-const { productosMock } = require('../data/productosMock')
+import { PrismaClient, Prisma } from '@prisma/client';
+import { variantesGlobales } from '../utils/variantesGlobales';
 
-const prisma = new PrismaClient()
+const prisma = new PrismaClient();
+
+const relacionCategoriaVariante: Record<string, string[]> = {
+  ropa: ['color', 'talla', 'material', 'estilo'],
+  electronica: ['color', 'capacidad', 'velocidad', 'conectividad', 'compatibilidad'],
+  laptops: ['color', 'capacidad', 'resolución', 'conectividad', 'compatibilidad', 'idioma'],
+};
 
 async function main() {
-  console.log('🌱 Iniciando seed...')
+  console.log('🌱 Iniciando seed de variantes...');
 
-  for (const categoria of categoriasMock) {
-    await prisma.categoria.upsert({
-      where: { slug: categoria.slug },
+  // Crear o actualizar variantes
+  for (const variante of variantesGlobales) {
+    await prisma.varianteTipo.upsert({
+      where: { tipo: variante.tipo } as Prisma.VarianteTipoWhereUniqueInput,
       update: {},
       create: {
-        slug: categoria.slug,
-        nombre: categoria.nombre,
-        descripcion: categoria.descripcion,
+        tipo: variante.tipo,
+        valores: variante.valores,
       },
-    })
+    });
   }
 
-  for (const producto of productosMock) {
-    await prisma.producto.upsert({
-      where: { slug: producto.slug },
-      update: {},
-      create: {
-        id: producto.id,
-        nombre: producto.nombre,
-        slug: producto.slug,
-        referencia: producto.referencia,
-        descripcion: producto.descripcion,
-        precio: producto.precio,
-        precioAntiguo: producto.precioAntiguo,
-        descuento: producto.descuento,
-        mensaje: producto.mensaje,
-        imagen: producto.imagen,
-        imagenesSecundarias: producto.imagenesSecundarias ?? [],
-        stock: producto.stock,
-        variantes: producto.variantes,
-        color: producto.color,
-        categoria: producto.categoria,
-        tiempoEnvioDias: producto.tiempoEnvioDias,
-        ubicacion: producto.ubicacion,
-        limiteStockVisible: producto.limiteStockVisible,
-      },
-    })
+  // Asociar variantes con categorías
+  for (const [nombreCategoria, tiposVariante] of Object.entries(relacionCategoriaVariante)) {
+    const categoria = await prisma.categoria.findUnique({
+      where: { slug: nombreCategoria },
+    });
+
+    if (!categoria) {
+      console.warn(`⚠️ Categoría no encontrada: ${nombreCategoria}`);
+      continue;
+    }
+
+    for (const tipo of tiposVariante) {
+      const variante = await prisma.varianteTipo.findUnique({
+        where: { tipo },
+      });
+
+      if (!variante) continue;
+
+      await prisma.categoria.update({
+        where: { slug: categoria.slug },
+        data: {
+          varianteTipos: {
+            connect: { id: variante.id },
+          },
+        },
+      });
+    }
   }
 
-  console.log('✅ Seed completado')
+  console.log('✅ Seed completado con relaciones de variantes por categoría');
 }
 
 main()
   .catch((e) => {
-    console.error('❌ Error en el seed', e)
-    process.exit(1)
+    console.error('❌ Error en el seed de variantes', e);
+    process.exit(1);
   })
-  .finally(() => {
-    prisma.$disconnect()
-  })
+  .finally(() => prisma.$disconnect());

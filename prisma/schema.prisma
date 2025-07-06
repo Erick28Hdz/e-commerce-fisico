@@ -57,28 +57,59 @@ model Producto {
   mensaje             String?
   imagen              String
   imagenesSecundarias String[]
-  stock               Int
-  variantes           String[]
-  color               String
-  categoria           String
   tiempoEnvioDias     Int?
   ubicacion           String?
   limiteStockVisible  Int?
   createdAt           DateTime @default(now())
 
-  pedidos PedidoItem[]
+  // Relaciones
+  pedidos             PedidoItem[]
+  inventory           Inventory[]
+  descuentos          Discount[]
+  opcionesEnvio       ShippingOption[]
+  Categoria           Categoria?         @relation(fields: [categoriaSlug], references: [slug])
+  categoriaSlug       String?   
+  variante            Variante[]
+  Favorito            Favorito[]
+  Comentario          Comentario[]
+  Estrella            Estrella[]
+  ProductoGuardado    ProductoGuardado[]
+}
 
-  // Relaciones inversas agregadas
-  inventory        Inventory[]
-  descuentos       Discount[]
-  opcionesEnvio    ShippingOption[]
-  Categoria        Categoria?         @relation(fields: [categoriaSlug], references: [slug])
-  categoriaSlug    String?
-  Variante         Variante[]
-  Favorito         Favorito[]
-  Comentario       Comentario[]
-  Estrella         Estrella[]
-  ProductoGuardado ProductoGuardado[]
+model Categoria {
+  slug           String          @id
+  nombre         String
+  descripcion    String?
+  productos      Producto[]
+  varianteTipos  VarianteTipo[] @relation("CategoriaVarianteTipo")
+}
+
+model VarianteTipo {
+  id          String      @id @default(cuid())
+  tipo        String      @unique // Ej: 'color', 'talla'
+  valores     String[]    // Ej: ['Rojo', 'Negro'], ['S', 'M', 'L']
+  categorias  Categoria[] @relation("CategoriaVarianteTipo")
+}
+
+model Variante {
+  id         String   @id @default(cuid())
+  tipo       String   // Ej: 'color' | 'talla'
+  nombre     String // ej: S, M, L, XL
+  productoId String
+  producto   Producto @relation(fields: [productoId], references: [id])
+}
+
+model Inventory {
+  id         String   @id @default(cuid())
+  producto   Producto @relation(fields: [productoId], references: [id])
+  productoId String
+
+  variante1  String? // Ej: color
+  variante2  String? // Ej: talla
+
+  cantidad   Int
+
+  @@unique([productoId, variante1, variante2])
 }
 
 model ProductoGuardado {
@@ -90,20 +121,6 @@ model ProductoGuardado {
   producto Producto @relation(fields: [productoId], references: [id])
 
   @@unique([usuarioId, productoId])
-}
-
-model Categoria {
-  slug        String     @id
-  nombre      String
-  descripcion String?
-  productos   Producto[]
-}
-
-model Variante {
-  id         String   @id @default(cuid())
-  nombre     String // ej: S, M, L, XL
-  productoId String
-  producto   Producto @relation(fields: [productoId], references: [id])
 }
 
 model Favorito {
@@ -154,12 +171,7 @@ model Comentario {
   producto Producto @relation(fields: [productoId], references: [id])
 }
 
-model Inventory {
-  id         String   @id @default(cuid())
-  producto   Producto @relation(fields: [productoId], references: [id])
-  productoId String
-  cantidad   Int
-}
+
 
 model Estrella {
   id         String @id @default(cuid())

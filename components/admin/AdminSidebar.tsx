@@ -9,8 +9,8 @@ const AdminSidebar = () => {
     { label: 'Dashboard', href: '/admin/dashboard' },
     { label: 'Usuarios', href: '/admin/usuarios' },
     { label: 'Productos', href: '/admin/productos/productos' },
+    { label: 'Inventario', href: '/admin/inventario/inventario' },
     { label: 'Pedidos', href: '/admin/pedidos' },
-    { label: 'Inventario', href: '/admin/inventario' },
     { label: 'Facturación', href: '/admin/facturacion' },
   ]
 

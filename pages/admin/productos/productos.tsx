@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import AdminLayout from '@/components/admin/AdminLayout'
 import TablaProductos from '@/components/admin/productos/TablaProductos'
 import FiltrosProductos from '@/components/admin/productos/FiltrosProductos'
+import { useRouter } from 'next/router'
 import ModalProducto from '@/components/admin/productos/ModalProducto'
 import Paginacion from '@/components/ui/Paginacion'
 import { Producto } from '@/types/producto'
@@ -22,6 +23,7 @@ export default function ProductosPage() {
   const [modalAbierto, setModalAbierto] = useState(false)
   const [modoEditar, setModoEditar] = useState(false)
   const [productoActivo, setProductoActivo] = useState<Partial<Producto>>({})
+  const [productoParaVariantes, setProductoParaVariantes] = useState<Producto | null>(null)
 
   useEffect(() => {
     fetch('/api/admin/productos')
@@ -131,19 +133,35 @@ export default function ProductosPage() {
       return a.nombre.localeCompare(b.nombre)
     })
 
-
   const totalPaginas = Math.ceil(productosFiltrados.length / productosPorPagina)
 
   const productosPaginados = productosFiltrados.slice(
     (paginaActual - 1) * productosPorPagina,
     paginaActual * productosPorPagina
   )
-
+  const router = useRouter();
   return (
     <AdminLayout>
       <div className="flex justify-between items-center mb-4">
         <h2 className="text-2xl font-bold">Gestión de Productos</h2>
-        <Button onClick={abrirModalCrear}>+ Nuevo Producto</Button>
+
+        <div className="flex gap-2">
+          <Button
+            variant="default"
+            onClick={() => router.push('/admin/variantes')}
+          >
+            Variantes
+          </Button>
+
+          <Button
+            variant="default"
+            onClick={() => router.push('/admin/categorias')}
+          >
+            Categorías
+          </Button>
+
+          <Button onClick={abrirModalCrear}>+ Nuevo Producto</Button>
+        </div>
       </div>
 
       <FiltrosProductos
@@ -165,7 +183,6 @@ export default function ProductosPage() {
           <div className="overflow-x-auto">
             <TablaProductos
               productos={productosPaginados}
-              onEditar={handleEditar}
               onEliminar={handleEliminar}
             />
           </div>

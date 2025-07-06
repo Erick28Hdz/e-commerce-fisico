@@ -11,11 +11,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     try {
       const producto = await prisma.producto.findUnique({
         where: { id: id as string },
+        include: {
+          variante: true,
+          inventory: true,
+          Categoria: {
+            select: { slug: true, nombre: true }
+          }
+        },
       });
+
       if (!producto) {
         return res.status(404).json({ error: 'Producto no encontrado' });
       }
-      return res.status(200).json(producto);
+
+      const stockTotal = producto.inventory.reduce((acc: any, item: { cantidad: any; }) => acc + item.cantidad, 0);
+
+      return res.status(200).json({ ...producto, stockTotal });
     } catch (error) {
       console.error('Error al obtener el producto:', error);
       return res.status(500).json({ error: 'Error al obtener el producto' });
@@ -35,13 +46,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         mensaje,
         imagen,
         imagenesSecundarias,
-        stock,
-        variantes,
-        color,
-        categoria,
+        categoriaSlug,
         tiempoEnvioDias,
         ubicacion,
-        limiteStockVisible
+        limiteStockVisible,
       } = req.body;
 
       const updatedProducto = await prisma.producto.update({
@@ -57,13 +65,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           mensaje,
           imagen,
           imagenesSecundarias,
-          stock,
-          variantes,
-          color,
-          categoria,
+          categoriaSlug, 
           tiempoEnvioDias,
           ubicacion,
-          limiteStockVisible
+          limiteStockVisible,
         }
       });
 
