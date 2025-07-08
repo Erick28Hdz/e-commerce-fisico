@@ -5,12 +5,21 @@ import { Button } from '@/components/ui/Button';
 interface InventarioItem {
   id: string;
   cantidad: number;
+  productoId: string;
+  ubicacion?: string | null;
+  bodegaId?: string | null;
   producto: {
     id: string;
     nombre: string;
     referencia: string;
     precio: number;
   };
+  combinaciones: {
+    id: string;
+    tipo: string;
+    valor: string;
+    inventoryId: string;
+  }[];
 }
 
 export default function InventarioPage() {
@@ -52,6 +61,7 @@ export default function InventarioPage() {
               <th className="p-2">Referencia</th>
               <th className="p-2">Precio</th>
               <th className="p-2">Stock</th>
+              <th className="p-2">Variantes</th>
               <th className="p-2">Acciones</th>
             </tr>
           </thead>
@@ -62,6 +72,17 @@ export default function InventarioPage() {
                 <td className="p-2">{item.producto.referencia}</td>
                 <td className="p-2">${item.producto.precio.toFixed(2)}</td>
                 <td className="p-2">{item.cantidad}</td>
+                <td className="p-2 text-sm text-gray-700">
+                  {item.combinaciones && item.combinaciones.length > 0 ? (
+                    item.combinaciones.map((combo, index) => (
+                      <div key={index}>
+                        <strong className="capitalize">{combo.tipo}:</strong> {combo.valor}
+                      </div>
+                    ))
+                  ) : (
+                    <span>--</span>
+                  )}
+                </td>
                 <td className="p-2">
                   <Button
                     variant="outline"

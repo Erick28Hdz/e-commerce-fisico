@@ -152,6 +152,12 @@ export default function ProductosPage() {
           >
             Variantes
           </Button>
+          <Button
+            variant="default"
+            onClick={() => router.push('/admin/caracteristicas')}
+          >
+            Caracteristicas
+          </Button>
 
           <Button
             variant="default"

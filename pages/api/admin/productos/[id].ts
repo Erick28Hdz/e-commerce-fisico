@@ -10,13 +10,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (req.method === 'GET') {
     try {
       const producto = await prisma.producto.findUnique({
-        where: { id: id as string },
+        where: { id: String(req.query.id) },
         include: {
+          Categoria: true,
           variante: true,
-          inventory: true,
-          Categoria: {
-            select: { slug: true, nombre: true }
-          }
+          inventory: {
+            include: {
+              combinaciones: true, // ✅ Esto es clave
+            }
+          },
         },
       });
 
@@ -65,7 +67,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           mensaje,
           imagen,
           imagenesSecundarias,
-          categoriaSlug, 
+          categoriaSlug,
           tiempoEnvioDias,
           ubicacion,
           limiteStockVisible,

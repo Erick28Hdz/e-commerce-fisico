@@ -10,11 +10,17 @@ interface VarianteGlobal {
   categorias?: { slug: string }[];
 }
 
+interface CombinacionEditable {
+  id?: string;
+  combinaciones: { tipo: string; valor: string }[];
+  stock: number;
+}
+
 interface ModalVarianteProps {
   abierto: boolean;
   onClose: () => void;
-  onGuardar: (variante: Variante) => Promise<void>;
-  variante: Partial<Variante>;
+  onGuardar: (variante: Variante | CombinacionEditable) => Promise<void>;
+  variante: Partial<Variante> & Partial<CombinacionEditable>;
   productoId: string;
   categoriaSlug: string;
   modo: 'crear' | 'editar';
@@ -31,35 +37,16 @@ export default function ModalVariante({
   modo,
   variantesExistentes,
 }: ModalVarianteProps) {
+  const [modoCombinacion, setModoCombinacion] = useState(false);
   const [form, setForm] = useState<Partial<Variante>>(variante);
   const [variantesGlobales, setVariantesGlobales] = useState<VarianteGlobal[]>([]);
-  const [valoresDisponibles, setValoresDisponibles] = useState<string[]>([]);
+  const [stock, setStock] = useState<number>(form.stock ?? 0);
 
-  // 🔁 Reset del formulario al abrir
-  useEffect(() => {
-    if (!abierto) return;
+  const [tipo1, setTipo1] = useState('');
+  const [valor1, setValor1] = useState('');
+  const [tipo2, setTipo2] = useState('');
+  const [valor2, setValor2] = useState('');
 
-    if (modo === 'editar' && variante?.id) {
-      // Solo hacer fetch si no vienen los datos completos
-      if (!variante.nombre || !variante.tipo) {
-        fetch(`/api/admin/variantes/${variante.id}`)
-          .then(res => res.json())
-          .then((data: Variante) => {
-            setForm({ ...data, stock: variante.stock }); // stock desde fuera
-          })
-          .catch(err => {
-            console.error("Error cargando variante", err);
-            alert("Error cargando datos de la variante");
-          });
-      } else {
-        setForm(variante);
-      }
-    } else {
-      setForm(variante); // modo crear
-    }
-  }, [abierto, variante, modo]);
-
-  // 📦 Cargar variantes globales según la categoría
   useEffect(() => {
     if (!abierto) return;
 
@@ -72,21 +59,119 @@ export default function ModalVariante({
         }
 
         const filtradas = data.filter(v =>
-          v.categorias?.some((cat: { slug: string; }) => cat.slug === categoriaSlug)
+          v.categorias?.some((cat: { slug: string }) => cat.slug === categoriaSlug)
         );
 
         setVariantesGlobales(filtradas);
       })
       .catch(err => console.error('Error cargando variantes globales', err));
-
   }, [abierto, categoriaSlug]);
 
-  // 🔄 Actualizar valores disponibles al cambiar tipo
   useEffect(() => {
-    const seleccionada = variantesGlobales.find(v => v.tipo === form.tipo);
-    setValoresDisponibles(seleccionada?.valores || []);
-    setForm(prev => ({ ...prev, nombre: '' })); // limpiar nombre si cambia tipo
-  }, [form.tipo, variantesGlobales]);
+    if (!abierto) return;
+
+    console.log("Datos recibidos en el modal:", variante);
+
+    setStock(variante.stock ?? 0);
+
+    if (
+      'combinaciones' in variante &&
+      Array.isArray(variante.combinaciones)
+    ) {
+      const combinaciones = variante.combinaciones;
+
+      if (
+        'combinaciones' in variante &&
+        Array.isArray(variante.combinaciones)
+      ) {
+        if (variante.combinaciones.length === 2) {
+          // 🧩 Modo combinación
+          setTipo1(variante.combinaciones[0]?.tipo || '');
+          setValor1(variante.combinaciones[0]?.valor || '');
+          setTipo2(variante.combinaciones[1]?.tipo || '');
+          setValor2(variante.combinaciones[1]?.valor || '');
+          setModoCombinacion(true);
+        } else if (variante.combinaciones.length === 1) {
+          // ✅ Variante simple con estructura unificada
+          const tipo = variante.combinaciones[0]?.tipo || '';
+          const valor = variante.combinaciones[0]?.valor || '';
+
+          setForm({
+            tipo,
+            nombre: valor,
+          });
+          setModoCombinacion(false);
+        }
+      }
+    }
+  }, [abierto, variante]);
+
+  const tiposDisponibles = variantesGlobales.map(v => v.tipo);
+
+  const valoresParaTipo = (tipo: string) =>
+    variantesGlobales.find(v => v.tipo === tipo)?.valores ?? [];
+
+  const handleGuardar = async () => {
+    if (modoCombinacion) {
+      if (!tipo1 || !valor1 || !tipo2 || !valor2 || stock == null) {
+        alert("Completa los campos de combinación");
+        return;
+      }
+
+      if (tipo1 === tipo2) {
+        alert("Las variantes deben ser de tipos distintos");
+        return;
+      }
+
+      // 🛑 Validar si ya existe una combinación igual
+      const yaExiste = variantesExistentes.some((v) =>
+        'combinaciones' in v &&
+        Array.isArray(v.combinaciones) &&
+        v.combinaciones.length === 2 &&
+        (
+          (v.combinaciones[0].tipo === tipo1 && v.combinaciones[0].valor === valor1 &&
+            v.combinaciones[1].tipo === tipo2 && v.combinaciones[1].valor === valor2)
+          ||
+          (v.combinaciones[0].tipo === tipo2 && v.combinaciones[0].valor === valor2 &&
+            v.combinaciones[1].tipo === tipo1 && v.combinaciones[1].valor === valor1)
+        ) &&
+        v.id !== variante.id // Evitar que detecte como duplicado al editarse a sí mismo
+      );
+
+      if (yaExiste) {
+        alert("Ya existe una combinación con esos valores");
+        return;
+      }
+
+      await onGuardar({
+        id: variante.id,
+        combinaciones: [
+          { tipo: tipo1, valor: valor1 },
+          { tipo: tipo2, valor: valor2 }
+        ],
+        stock,
+      });
+
+      onClose();
+      return;
+    }
+
+    // 🟢 Modo simple
+    if (!form.tipo || !form.nombre || stock == null) {
+      alert("Completa todos los campos");
+      return;
+    }
+
+    await onGuardar({
+      id: variante.id,
+      combinaciones: [
+        { tipo: form.tipo || '', valor: form.nombre || '' }
+      ],
+      stock,
+    });
+
+    onClose();
+  };
 
   return (
     <ModalUniversal
@@ -95,82 +180,129 @@ export default function ModalVariante({
       titulo={modo === 'editar' ? 'Editar Variante del Producto' : 'Agregar Variante al Producto'}
     >
       <div className="space-y-4">
+        <div className="flex items-center gap-2">
+          <label className="text-sm font-medium">¿Es una combinación?</label>
+          <input
+            type="checkbox"
+            checked={modoCombinacion}
+            onChange={(e) => {
+              const checked = e.target.checked;
 
-        {/* Selector de tipo */}
-        <select
-          value={form.tipo || ''}
-          onChange={(e) => setForm({ ...form, tipo: e.target.value })}
-          className="w-full border p-2 rounded"
-        >
-          <option value="">Selecciona tipo de variante</option>
-          {variantesGlobales.map((v) => (
-            <option key={v.id} value={v.tipo}>{v.tipo}</option>
-          ))}
-        </select>
+              // ✅ Si estás en modo edición y estás cambiando de combinación a simple
+              if (
+                modo === 'editar' &&
+                'combinaciones' in variante &&
+                variante.combinaciones?.length === 2 &&
+                !checked
+              ) {
+                const confirmar = confirm('¿Seguro que quieres cambiar a variante simple? Esto puede causar pérdida de datos.');
+                if (!confirmar) return;
+              }
 
-        {/* Valor actual y selector de valor nuevo */}
-        {valoresDisponibles.length > 0 && (
-          <div className="flex items-center gap-4">
-            <div className="text-sm text-gray-700 whitespace-nowrap">
-              Valor actual: <strong>{variante.nombre || 'Sin valor'}</strong>
+              // ✅ Al cambiar de modo, limpia campos antiguos
+              setModoCombinacion(checked);
+
+              if (checked) {
+                // Limpiar campos simples cuando pasas a combinación
+                setForm({});
+                setTipo1('');
+                setValor1('');
+                setTipo2('');
+                setValor2('');
+              } else {
+                // Limpiar campos de combinación al pasar a simple
+                setTipo1('');
+                setValor1('');
+                setTipo2('');
+                setValor2('');
+
+                // Volver a setear tipo y nombre si están en la variante
+                setForm({
+                  tipo: variante.tipo ?? '',
+                  nombre: variante.nombre ?? '',
+                });
+              }
+            }}
+          />
+        </div>
+
+        {modoCombinacion ? (
+          <>
+            <div className="flex gap-2">
+              <select value={tipo1} onChange={(e) => setTipo1(e.target.value)} className="w-1/2 border p-2 rounded">
+                <option value="">Tipo 1</option>
+                {tiposDisponibles.map((tipo, i) => (
+                  <option key={i} value={tipo}>{tipo}</option>
+                ))}
+              </select>
+
+              <select value={valor1} onChange={(e) => setValor1(e.target.value)} className="w-1/2 border p-2 rounded">
+                <option value="">Valor 1</option>
+                {valoresParaTipo(tipo1).map((val, i) => (
+                  <option key={i} value={val}>{val}</option>
+                ))}
+              </select>
             </div>
+
+            <div className="flex gap-2">
+              <select value={tipo2} onChange={(e) => setTipo2(e.target.value)} className="w-1/2 border p-2 rounded">
+                <option value="">Tipo 2</option>
+                {tiposDisponibles.map((tipo, i) => (
+                  <option key={i} value={tipo}>{tipo}</option>
+                ))}
+              </select>
+
+              <select value={valor2} onChange={(e) => setValor2(e.target.value)} className="w-1/2 border p-2 rounded">
+                <option value="">Valor 2</option>
+                {valoresParaTipo(tipo2).map((val, i) => (
+                  <option key={i} value={val}>{val}</option>
+                ))}
+              </select>
+            </div>
+
+            <input
+              type="number"
+              placeholder="Stock para esta combinación"
+              value={stock}
+              onChange={(e) => setStock(parseInt(e.target.value))}
+              className="w-full border p-2 rounded"
+            />
+          </>
+        ) : (
+          <>
+            <select
+              value={form.tipo || ''}
+              onChange={(e) => setForm({ ...form, tipo: e.target.value })}
+              className="w-full border p-2 rounded"
+            >
+              <option value="">Selecciona tipo de variante</option>
+              {tiposDisponibles.map((tipo, i) => (
+                <option key={i} value={tipo}>{tipo}</option>
+              ))}
+            </select>
 
             <select
               value={form.nombre || ''}
               onChange={(e) => setForm({ ...form, nombre: e.target.value })}
-              className="flex-1 border p-2 rounded"
+              className="w-full border p-2 rounded"
             >
-              <option value="">Selecciona nuevo valor</option>
-              {valoresDisponibles.map((valor, i) => {
-                // ⚠️ Verifica si ya existe una variante con este tipo y valor, excepto si es el valor actual (en edición)
-                const yaUsado = variante?.nombre !== valor && (
-                  variantesExistentes.some((v: Variante) => v.tipo === form.tipo && v.nombre === valor)
-                );
-
-                return (
-                  <option key={i} value={valor} disabled={yaUsado}>
-                    {yaUsado ? `${valor} (ya usado)` : valor}
-                  </option>
-                );
-              })}
+              <option value="">Selecciona valor</option>
+              {valoresParaTipo(form.tipo || '').map((valor, i) => (
+                <option key={i} value={valor}>{valor}</option>
+              ))}
             </select>
-          </div>
+
+            <input
+              type="number"
+              placeholder="Stock"
+              value={stock}
+              onChange={(e) => setStock(parseInt(e.target.value))}
+              className="w-full border p-2 rounded"
+            />
+          </>
         )}
 
-        {/* Input de stock */}
-        <input
-          type="number"
-          placeholder="Stock"
-          value={form.stock ?? ''}
-          onChange={(e) => setForm({ ...form, stock: parseInt(e.target.value) })}
-          className="w-full border p-2 rounded"
-        />
-
-        {/* Botón de acción */}
-        <Button
-          onClick={() => {
-            if (!form.tipo || !form.nombre || form.stock == null) {
-              alert("Completa todos los campos");
-              return;
-            }
-
-            const yaExiste = variantesGlobales.some(v =>
-              v.tipo === form.tipo && v.valores.includes(form.nombre || '')
-            );
-
-            const esCreacion = modo === 'crear';
-
-            if (esCreacion && yaExiste) {
-              alert("Esta variante ya existe. Solo puedes editar su stock.");
-              return;
-            }
-
-            onGuardar({
-              ...form,
-              productoId,
-            } as Variante);
-          }}
-        >
+        <Button onClick={handleGuardar}>
           {modo === 'editar' ? 'Guardar Cambios' : 'Agregar Variante'}
         </Button>
       </div>

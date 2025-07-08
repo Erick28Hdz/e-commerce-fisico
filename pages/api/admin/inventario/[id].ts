@@ -1,27 +1,55 @@
+// pages/api/admin/inventario/[id].ts
 import { prisma } from '@/lib/prisma';
-import type { NextApiRequest, NextApiResponse } from 'next';
+import { NextApiRequest, NextApiResponse } from 'next';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const { id } = req.query;
 
   if (req.method === 'PUT') {
-    const { cantidad } = req.body;
-    if (typeof cantidad !== 'number') {
-      return res.status(400).json({ error: 'Cantidad inválida' });
-    }
+    const { stock, combinaciones } = req.body;
 
     try {
-      const actualizado = await prisma.inventory.update({
-        where: { id: id as string },
-        data: { cantidad },
+      // 1. Actualizar cantidad de inventario
+      const inventarioActualizado = await prisma.inventory.update({
+        where: { id: String(id) },
+        data: { cantidad: stock },
       });
 
-      res.status(200).json(actualizado);
-    } catch (err) {
-      res.status(500).json({ error: 'Error al actualizar el inventario' });
+      // 2. Eliminar combinaciones anteriores
+      await prisma.varianteItem.deleteMany({
+        where: { inventoryId: String(id) },
+      });
+
+      // 3. Insertar nuevas combinaciones
+      if (Array.isArray(combinaciones)) {
+        await prisma.varianteItem.createMany({
+          data: combinaciones.map(combo => ({
+            tipo: combo.tipo,
+            valor: combo.valor,
+            inventoryId: String(id),
+          })),
+        });
+      }
+
+      return res.status(200).json({ mensaje: 'Combinación actualizada correctamente' });
+    } catch (error) {
+      console.error('Error al actualizar combinación:', error);
+      return res.status(500).json({ error: 'Error al actualizar combinación' });
     }
-  } else {
-    res.setHeader('Allow', ['PUT']);
-    res.status(405).end(`Method ${req.method} Not Allowed`);
   }
+
+  if (req.method === 'DELETE') {
+    try {
+      await prisma.inventory.delete({
+        where: { id: String(id) },
+      });
+
+      return res.status(200).json({ mensaje: 'Inventario eliminado correctamente' });
+    } catch (error) {
+      console.error('Error al eliminar combinación:', error);
+      return res.status(500).json({ error: 'Error al eliminar combinación' });
+    }
+  }
+
+  return res.status(405).json({ error: `Método ${req.method} no permitido` });
 }

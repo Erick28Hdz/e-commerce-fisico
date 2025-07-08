@@ -13,19 +13,19 @@ enum Role {
 }
 
 model User {
-  id              String    @id @default(cuid())
-  email           String    @unique
+  id              String   @id @default(cuid())
+  email           String   @unique
   name            String?
   password        String
-  role            Role      @default(cliente)
+  role            Role     @default(cliente)
   direccion       String?
   telefono        String?
   ciudad          String?
   pais            String?
   avatar          String?
   fechaNacimiento String?
-  verificado      Boolean   @default(false)
-  createdAt       DateTime  @default(now())
+  verificado      Boolean  @default(false)
+  createdAt       DateTime @default(now())
 
   // Relaciones
   pedidos          Pedido[]
@@ -63,53 +63,86 @@ model Producto {
   createdAt           DateTime @default(now())
 
   // Relaciones
-  pedidos             PedidoItem[]
-  inventory           Inventory[]
-  descuentos          Discount[]
-  opcionesEnvio       ShippingOption[]
-  Categoria           Categoria?         @relation(fields: [categoriaSlug], references: [slug])
-  categoriaSlug       String?   
-  variante            Variante[]
-  Favorito            Favorito[]
-  Comentario          Comentario[]
-  Estrella            Estrella[]
-  ProductoGuardado    ProductoGuardado[]
+  pedidos          PedidoItem[]
+  inventory        Inventory[]
+  descuentos       Discount[]
+  opcionesEnvio    ShippingOption[]
+  Categoria        Categoria?         @relation(fields: [categoriaSlug], references: [slug])
+  categoriaSlug    String?
+  variante         Variante[]
+  caracteristicas  Caracteristica[]
+  Favorito         Favorito[]
+  Comentario       Comentario[]
+  Estrella         Estrella[]
+  ProductoGuardado ProductoGuardado[]
 }
 
 model Categoria {
-  slug           String          @id
-  nombre         String
-  descripcion    String?
-  productos      Producto[]
-  varianteTipos  VarianteTipo[] @relation("CategoriaVarianteTipo")
+  slug                    String                 @id
+  nombre                  String
+  descripcion             String?
+  productos               Producto[]
+  varianteTipos           VarianteTipo[]         @relation("CategoriaVarianteTipo")
+  caracteristicasGlobales CaracteristicaGlobal[] @relation("CategoriaCaracteristicaGlobal")
 }
 
 model VarianteTipo {
-  id          String      @id @default(cuid())
-  tipo        String      @unique // Ej: 'color', 'talla'
-  valores     String[]    // Ej: ['Rojo', 'Negro'], ['S', 'M', 'L']
-  categorias  Categoria[] @relation("CategoriaVarianteTipo")
+  id         String      @id @default(cuid())
+  tipo       String      @unique // Ej: 'color', 'talla'
+  valores    String[] // Ej: ['Rojo', 'Negro'], ['S', 'M', 'L']
+  categorias Categoria[] @relation("CategoriaVarianteTipo")
 }
 
 model Variante {
   id         String   @id @default(cuid())
-  tipo       String   // Ej: 'color' | 'talla'
-  nombre     String // ej: S, M, L, XL
+  tipo       String // color
+  nombre     String // rojo, negro, etc.
   productoId String
   producto   Producto @relation(fields: [productoId], references: [id])
 }
 
+model VarianteItem {
+  id          String    @id @default(cuid())
+  inventoryId String
+  tipo        String
+  valor       String
+  inventory   Inventory @relation(fields: [inventoryId], references: [id])
+
+  @@index([tipo, valor])
+}
+
 model Inventory {
+  id            String         @id @default(cuid())
+  productoId    String
+  producto      Producto       @relation(fields: [productoId], references: [id])
+  cantidad      Int
+  ubicacion     String?
+  bodegaId      String?
+  bodega        Bodega?        @relation(fields: [bodegaId], references: [id])
+  combinaciones VarianteItem[]
+}
+
+model Bodega {
+  id        String      @id @default(cuid())
+  nombre    String
+  ciudad    String
+  direccion String?
+  stock     Inventory[]
+}
+
+model Caracteristica {
   id         String   @id @default(cuid())
-  producto   Producto @relation(fields: [productoId], references: [id])
+  clave      String // Ej: "conectividad"
+  valor      String // Ej: "Bluetooth"
   productoId String
+  producto   Producto @relation(fields: [productoId], references: [id])
+}
 
-  variante1  String? // Ej: color
-  variante2  String? // Ej: talla
-
-  cantidad   Int
-
-  @@unique([productoId, variante1, variante2])
+model CaracteristicaGlobal {
+  id         String      @id @default(cuid())
+  clave      String      @unique // Ej: 'conectividad'
+  valores    String[] // Ej: ['Bluetooth', 'Cable']
+  categorias Categoria[] @relation("CategoriaCaracteristicaGlobal")
 }
 
 model ProductoGuardado {
@@ -170,8 +203,6 @@ model Comentario {
   user     User     @relation(fields: [userId], references: [id])
   producto Producto @relation(fields: [productoId], references: [id])
 }
-
-
 
 model Estrella {
   id         String @id @default(cuid())

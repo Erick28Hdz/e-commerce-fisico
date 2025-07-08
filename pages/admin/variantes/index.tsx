@@ -28,6 +28,7 @@ export default function VariantesGlobalesPage() {
     const [varianteId, setVarianteId] = useState<string | null>(null);
     const [categorias, setCategorias] = useState<Categoria[]>([]);
     const [categoriaSeleccionada, setCategoriaSeleccionada] = useState<string[]>([]);
+    const [inventario, setInventario] = useState<any[]>([]);
 
     const esTipoColor = nuevoTipo.toLowerCase() === 'color';
 
@@ -77,6 +78,21 @@ export default function VariantesGlobalesPage() {
             .then(setVariantes)
             .catch(console.error);
     };
+
+    useEffect(() => {
+        cargar();
+
+        fetch('/api/admin/categorias')
+            .then((res) => res.json())
+            .then(setCategorias)
+            .catch(console.error);
+
+        // Cargar inventario con combinaciones
+        fetch('/api/admin/inventario')
+            .then((res) => res.json())
+            .then(setInventario)
+            .catch(console.error);
+    }, []);
 
     useEffect(() => {
         cargar();
@@ -262,6 +278,36 @@ export default function VariantesGlobalesPage() {
                                 </div>
                             </li>
                         ))}
+                    </ul>
+                </div>
+                <div className="mt-10">
+                    <h3 className="font-semibold mb-2">Inventario actual</h3>
+                    <ul className="space-y-2">
+                        {inventario.length > 0 ? (
+                            inventario.map((item, i) => (
+                                <li key={i} className="border p-3 rounded">
+                                    <p className="font-medium">Producto: {item.producto?.nombre || '—'}</p>
+                                    <p className="text-sm">Stock: {item.cantidad}</p>
+
+                                    {/* Si tiene combinaciones */}
+                                    {item.combinaciones?.length > 0 ? (
+                                        <div className="text-sm text-gray-600 mt-1">
+                                            {item.combinaciones.map((combo: any, idx: number) => (
+                                                <div key={idx}>
+                                                    <strong className="capitalize">{combo.tipo}:</strong> {combo.valor}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <p className="text-sm text-gray-500 italic">
+                                            Variante simple: {item.variante1} - {item.variante2 || '—'}
+                                        </p>
+                                    )}
+                                </li>
+                            ))
+                        ) : (
+                            <p className="text-gray-500 text-sm">No hay inventario registrado.</p>
+                        )}
                     </ul>
                 </div>
             </div>

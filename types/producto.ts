@@ -1,3 +1,6 @@
+import type { Caracteristica } from './Caracteristica'; 
+import type { Variante } from './variante';
+
 export interface Producto {
   id: string;
   nombre: string;
@@ -10,21 +13,30 @@ export interface Producto {
   mensaje?: string;
   imagen: string;
   imagenesSecundarias: string[];
-  categoria: string;
+  categoria: string; // ID o slug de categoría
   tiempoEnvioDias?: number;
   ubicacion?: string;
   limiteStockVisible?: number;
-  categoriaSlug?: string;
   color?: string;
   stock?: number;
 
-  // 👇 ✅ Agrega esta propiedad para que funcione tu código
+  // Características del producto (mejor tipado)
+  caracteristicas?: Caracteristica[];
+
+  // Relación opcional con entidad de categoría
   Categoria?: {
     slug: string;
     nombre: string;
   };
 
-  // Relaciones
-  variante?: any[];
-  inventory?: any[];
+  // Variantes del producto (ej: color, talla, etc.)
+  variante?: Variante[];
+
+  // Inventario por combinaciones
+  inventory?: {
+    combinaciones: any;
+    variante1: string | null;
+    variante2: string | null;
+    cantidad: number;
+  }[];
 }
