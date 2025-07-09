@@ -40,14 +40,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   if (req.method === 'DELETE') {
     try {
-      await prisma.inventory.delete({
-        where: { id: String(id) },
+      const id = String(req.query.id);
+
+      // 🔴 Elimina las combinaciones primero
+      await prisma.varianteItem.deleteMany({
+        where: {
+          inventoryId: id,
+        },
       });
 
-      return res.status(200).json({ mensaje: 'Inventario eliminado correctamente' });
+      // ✅ Luego elimina el inventario
+      await prisma.inventory.delete({
+        where: { id },
+      });
+
+      res.status(200).json({ mensaje: 'Eliminado' });
     } catch (error) {
       console.error('Error al eliminar combinación:', error);
-      return res.status(500).json({ error: 'Error al eliminar combinación' });
+      res.status(500).json({ error: 'Error al eliminar' });
     }
   }
 
